@@ -1,4 +1,5 @@
 import { elapsedMs, pointsFor } from './scoring';
+import type { SubmitResult } from './leaderboard';
 import type { AnswerRecord, GameLevel, Question } from './types';
 
 export type QuizStatus = 'idle' | 'playing' | 'feedback' | 'finished';
@@ -12,6 +13,8 @@ export interface QuizState {
   answers: AnswerRecord[];
   score: number;
   totalTimeMs: number;
+  /** Resultado do envio ao ranking (evita enviar a mesma partida duas vezes). */
+  submitted: SubmitResult | null;
 }
 
 /** As perguntas são sorteadas fora do reducer (com RNG) e passadas no START, mantendo-o puro. */
@@ -20,6 +23,7 @@ export type QuizAction =
   | { type: 'ANSWER'; value: boolean; timeLeftMs: number }
   | { type: 'TIMEOUT' }
   | { type: 'NEXT' }
+  | { type: 'SUBMITTED'; result: SubmitResult }
   | { type: 'RESTART' };
 
 export const initialQuizState: QuizState = {
@@ -31,6 +35,7 @@ export const initialQuizState: QuizState = {
   answers: [],
   score: 0,
   totalTimeMs: 0,
+  submitted: null,
 };
 
 function record(state: QuizState, userAnswer: boolean | null, timeLeftMs: number): QuizState {
@@ -73,6 +78,10 @@ export function quizReducer(state: QuizState, action: QuizAction): QuizState {
       return state.index + 1 >= state.questions.length
         ? { ...state, status: 'finished' }
         : { ...state, status: 'playing', index: state.index + 1 };
+    case 'SUBMITTED':
+      return state.status === 'finished' && state.submitted === null
+        ? { ...state, submitted: action.result }
+        : state;
     case 'RESTART':
       return initialQuizState;
   }

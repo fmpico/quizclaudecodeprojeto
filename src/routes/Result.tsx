@@ -1,6 +1,7 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { LevelBadge } from '../components/LevelBadge';
 import { PageHeading } from '../components/PageHeading';
+import { SubmitScore } from '../components/SubmitScore';
 import { btnPrimary, btnSecondary, card, muted } from '../components/ui';
 import { formatDuration, resultMessage } from '../domain/levels';
 import { maxScore, summarize } from '../domain/scoring';
@@ -39,7 +40,19 @@ export default function Result() {
         <Stat label="Tempo total" value={formatDuration(summary.totalTimeMs)} />
       </dl>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2">
+      <SubmitScore
+        submission={{
+          nickname: state.nickname,
+          level,
+          score: summary.score,
+          correct: summary.correct,
+          totalTimeMs: summary.totalTimeMs,
+        }}
+        submitted={state.submitted}
+        onSubmitted={(result) => dispatch({ type: 'SUBMITTED', result })}
+      />
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <Link to="/revisao" className={btnPrimary}>
           Ver revisão
         </Link>

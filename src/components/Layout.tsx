@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 
 export function Layout() {
@@ -11,7 +11,15 @@ export function Layout() {
         >
           Quiz Claude Code
         </Link>
-        <ThemeToggle />
+        <nav aria-label="Principal" className="flex items-center gap-1">
+          <NavLink
+            to="/ranking"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 font-medium text-slate-700 hover:bg-slate-100 aria-[current=page]:text-indigo-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-[current=page]:text-indigo-300"
+          >
+            <span aria-hidden="true">🏆&nbsp;</span>Ranking
+          </NavLink>
+          <ThemeToggle />
+        </nav>
       </header>
       <main className="mx-auto max-w-2xl px-4 pb-12">
         <Outlet />

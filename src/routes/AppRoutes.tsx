@@ -6,6 +6,9 @@ import Quiz from './Quiz';
 import Result from './Result';
 
 const Review = lazy(() => import('./Review'));
+const Leaderboard = lazy(() => import('./Leaderboard'));
+
+const loading = <p className="pt-4">Carregando…</p>;
 
 export function AppRoutes() {
   return (
@@ -17,8 +20,16 @@ export function AppRoutes() {
         <Route
           path="revisao"
           element={
-            <Suspense fallback={<p className="pt-4">Carregando…</p>}>
+            <Suspense fallback={loading}>
               <Review />
+            </Suspense>
+          }
+        />
+        <Route
+          path="ranking"
+          element={
+            <Suspense fallback={loading}>
+              <Leaderboard />
             </Suspense>
           }
         />

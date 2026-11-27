@@ -92,6 +92,25 @@ describe('quizReducer', () => {
     expect(currentQuestion(s)).toBeUndefined();
   });
 
+  it('SUBMITTED só registra o envio uma vez e só com a partida terminada', () => {
+    const result = { id: 'x', rank: 2 };
+    expect(run([start, { type: 'SUBMITTED', result }]).submitted).toBeNull();
+    const finished = run([
+      start,
+      ...[0, 1, 2].flatMap((): QuizAction[] => [{ type: 'TIMEOUT' }, { type: 'NEXT' }]),
+    ]);
+    expect(finished.status).toBe('finished');
+    const s = run(
+      [
+        { type: 'SUBMITTED', result },
+        { type: 'SUBMITTED', result: { id: 'y', rank: 1 } },
+      ],
+      finished,
+    );
+    expect(s.submitted).toEqual(result);
+    expect(run([start], s).submitted).toBeNull();
+  });
+
   it('RESTART volta ao estado inicial', () => {
     expect(run([start, { type: 'TIMEOUT' }, { type: 'RESTART' }])).toEqual(initialQuizState);
   });
