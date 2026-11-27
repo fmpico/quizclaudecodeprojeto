@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+`prd.md` (PT-BR) is the approved MVP spec: a True/False quiz web app about Claude Code. Read it before any non-trivial work. The planned build order is in `prd.md` §11; follow it (setup → domain with TDD → question bank → UI → Supabase leaderboard → E2E → Vercel deploy).
+
+## Stack
+
+React 19 · Vite 8 · TypeScript 6 (strict, `noUncheckedIndexedAccess`) · Tailwind 4 (via `@tailwindcss/vite`; dark mode is class-based through `@custom-variant dark` in `src/index.css`) · React Router 7 · Zod 4 · Supabase (`@supabase/supabase-js`) · Vitest 5 + React Testing Library · Playwright · ESLint 9 + Prettier · Vercel (static `vite build`, SPA rewrite in `vercel.json`).
+
+ESLint is pinned to v9 because `eslint-plugin-jsx-a11y` does not support v10 yet.
+
+No Redux — quiz state lives in a `useReducer` state machine.
+
+## Commands
+
+- `npm run dev` — dev server
+- `npm run build` — `tsc -b` type check + `vite build`
+- `npm run test` — Vitest unit/component tests (`tests/unit/**`); single file: `npx vitest run tests/unit/scoring.test.ts`; by name: `npx vitest run -t "<name>"`
+- `npm run test:e2e` — Playwright (`tests/e2e/`); builds and serves on port 4173 itself. First run needs `npx playwright install chromium`.
+- `npm run lint` / `npm run format`
+
+Acceptance criteria require `npm run test` and `npm run build` to pass.
+
+The initial theme class is set by an inline script in `index.html` (reads `ccquiz:theme`) to avoid a flash; keep it in sync with `useTheme`.
+
+## Architecture
+
+- `src/domain/` holds **pure, framework-free logic** and is the core to test first:
+  - `scoring.ts` — correct answer: `base + round(base * 0.5 * timeLeft / 30)`; wrong/timeout: 0. Base: iniciante 10, intermediario 20, avancado 30; "misto" uses each question's own base.
+  - `draw.ts` — Fisher-Yates shuffle, 10 distinct questions; "misto" = 4 iniciante / 3 intermediario / 3 avancado; 4–6 "true" answers per game; avoid questions from the last 2 games of the same level (from local history) when the bank allows.
+  - `quizReducer.ts` — `idle → playing(i) → feedback(i) → playing(i+1) … → finished`. Actions: `START(level, nickname)`, `ANSWER(value, timeLeft)`, `TIMEOUT`, `NEXT`, `RESTART`.
+  - `schema.ts` — Zod schema for `src/data/questions.json`.
+- Timer: 30s per question, paused during feedback, **keeps running when the tab is hidden** (anti-cheat; don't pause on `visibilitychange`).
+- `src/services/leaderboard.ts` — `LeaderboardService` interface (`submit`, `top`) with `SupabaseLeaderboard` and `LocalLeaderboard` (fallback/tests). The quiz must keep working if Supabase is down; only the leaderboard shows an error with retry.
+- `src/services/storage.ts` — all `localStorage` keys prefixed `ccquiz:` (`nickname`, `theme` = light|dark|system, `history` = last 20 games).
+- Supabase (`supabase/migrations/`): table `scores` with RLS, public SELECT, **no direct INSERT** — writes go only through `submit_score(...)` RPC (`security definer`) which validates per-level max score (iniciante 150, intermediario 300, avancado 450, misto 285), score vs. correct-count plausibility, rate limit (5 per nickname / 10 min), and nickname sanitization. Reads via `get_leaderboard(level, limit)`. Ordering: score desc → total_time_ms asc → created_at asc. Keep client-side limits in sync with these RPC checks.
+- Env vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (document in `.env.example`).
+
+## Question bank rules
+
+`src/data/questions.json`: each item `{id, level, topic, statement, answer, explanation, docUrl}`; ids like `int-007`. A unit test must enforce: unique ids, ≥20 per level, `docUrl` on an official Anthropic domain, 40–60% true per level. Every fact and link must be verified against the current official Claude Code docs before adding — the seed examples in `prd.md` §7.3 are unverified. Statements must be objective with no wording tricks; explanations 2–4 sentences.
+
+## Constraints
+
+- UI text in **PT-BR**. Mobile-first (360px+), V/F buttons ≥48px touch target.
+- WCAG 2.1 AA: full keyboard play (`V`/`F` or `←`/`→` to answer, `Enter` for next), visible focus, `aria-live` for feedback and timer (announce every 10s and in the last 5s), respect `prefers-reduced-motion`.
+- Initial bundle < 200 KB gzip; Lighthouse ≥ 90 for Performance and Accessibility.
+- Nickname: 3–20 chars, `[A-Za-z0-9 _-]` plus accents, trimmed, local profanity filter. No other personal data, no tracking cookies.
+- Out of MVP scope (don't build unless asked): login, social sharing, i18n, admin panel, study mode, badges.
