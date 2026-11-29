@@ -10,6 +10,10 @@ describe('validateNickname', () => {
     expect(validateNickname('  Ana   Paula  ')).toEqual({ ok: true, value: 'Ana Paula' });
   });
 
+  it('aceita acentos decompostos (NFD) e devolve em NFC', () => {
+    expect(validateNickname('José')).toEqual({ ok: true, value: 'José' });
+  });
+
   it.each(['', 'ab', '   ab   ', 'a'.repeat(21)])('rejeita tamanho inválido: "%s"', (nick) => {
     const result = validateNickname(nick);
     expect(result.ok).toBe(false);
