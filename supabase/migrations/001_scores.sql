@@ -31,6 +31,11 @@ create policy "scores: leitura pública"
   to anon, authenticated
   using (true);
 
+-- Leitura: além da policy, o papel precisa do privilégio de tabela. Projetos novos do Supabase
+-- não concedem mais privilégios automáticos em tabelas novas, e get_leaderboard (security
+-- invoker) lê a tabela como o papel do visitante.
+grant select on public.scores to anon, authenticated;
+
 -- Sem policies de insert/update/delete: com RLS ligada, escrita direta é negada.
 revoke insert, update, delete, truncate on public.scores from anon, authenticated;
 
@@ -210,7 +215,7 @@ as $$
    limit least(greatest(coalesce(p_limit, 10), 1), 50);
 $$;
 
-revoke execute on function public.nickname_is_blocked(text) from public;
+revoke execute on function public.nickname_is_blocked(text) from public, anon, authenticated;
 revoke execute on function public.submit_score(text, text, int, int, int) from public;
 revoke execute on function public.get_leaderboard(text, int) from public;
 grant execute on function public.submit_score(text, text, int, int, int) to anon, authenticated;

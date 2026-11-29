@@ -97,6 +97,24 @@ begin
   exception when sqlstate 'P0429' then null;
   end;
 
+  -- 13. Privilégios do visitante (o SQL Editor roda como administrador, então os testes acima
+  --     não pegariam isso): anon lê a tabela e executa as RPCs, mas não escreve direto.
+  if not has_table_privilege('anon', 'public.scores', 'SELECT') then
+    raise exception 'FALHOU: anon sem SELECT em scores (o ranking não carrega)';
+  end if;
+  if has_table_privilege('anon', 'public.scores', 'INSERT')
+     or has_table_privilege('anon', 'public.scores', 'UPDATE')
+     or has_table_privilege('anon', 'public.scores', 'DELETE') then
+    raise exception 'FALHOU: anon pode escrever direto em scores';
+  end if;
+  if not has_function_privilege('anon', 'public.get_leaderboard(text, int)', 'EXECUTE')
+     or not has_function_privilege('anon', 'public.submit_score(text, text, int, int, int)', 'EXECUTE') then
+    raise exception 'FALHOU: anon não pode executar as RPCs do ranking';
+  end if;
+  if has_function_privilege('anon', 'public.nickname_is_blocked(text)', 'EXECUTE') then
+    raise exception 'FALHOU: nickname_is_blocked não deveria ser pública';
+  end if;
+
   raise notice 'todas as verificações passaram';
 end;
 $$;
