@@ -60,6 +60,27 @@ describe('LocalLeaderboard', () => {
       kind: 'rejected',
     });
   });
+
+  it('grava o apelido normalizado (NFC, sem espaços extras)', async () => {
+    const lb = new LocalLeaderboard();
+    await lb.submit(submission({ nickname: '  José   Dev ' }));
+    expect((await lb.top('avancado'))[0]?.nickname).toBe('José Dev');
+  });
+
+  it('ignora entradas corrompidas no localStorage em vez de quebrar', async () => {
+    const lb = new LocalLeaderboard();
+    await lb.submit(submission({ nickname: 'Bia' }));
+    const stored = JSON.parse(
+      localStorage.getItem('ccquiz:local-leaderboard') ?? '[]',
+    ) as unknown[];
+    localStorage.setItem(
+      'ccquiz:local-leaderboard',
+      JSON.stringify([...stored, { id: 'x', level: 'avancado', score: 999 }, null, 'lixo']),
+    );
+    const top = await lb.top('avancado');
+    expect(top.map((e) => e.nickname)).toEqual(['Bia']);
+    await expect(lb.submit(submission({ nickname: 'Ana' }))).resolves.toMatchObject({ rank: 2 });
+  });
 });
 
 describe('SupabaseLeaderboard', () => {

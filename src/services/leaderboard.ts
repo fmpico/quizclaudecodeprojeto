@@ -5,7 +5,8 @@ import {
   type ScoreSubmission,
   type SubmitResult,
 } from '../domain/leaderboard';
-import type { GameLevel } from '../domain/types';
+import { validateNickname } from '../domain/nickname';
+import { GAME_LEVELS, type GameLevel } from '../domain/types';
 
 export interface LeaderboardService {
   /** "supabase" = ranking global; "local" = só neste navegador (Supabase não configurado). */
@@ -28,7 +29,7 @@ export class LeaderboardError extends Error {
 const MESSAGES: Record<LeaderboardErrorKind, string> = {
   unavailable: 'Não foi possível conectar ao ranking. Tente novamente em instantes.',
   rejected: 'O ranking recusou esta pontuação.',
-  rate_limited: 'Muitos envios com este apelido. Aguarde alguns minutos e tente de novo.',
+  rate_limited: 'Muitos envios ao ranking agora. Aguarde alguns minutos e tente de novo.',
 };
 
 export function errorMessage(error: unknown): string {
@@ -135,13 +136,28 @@ export class SupabaseLeaderboard implements LeaderboardService {
 const LOCAL_KEY = 'ccquiz:local-leaderboard';
 const LOCAL_LIMIT = 200;
 
+/** O localStorage pode ter sido editado ou corrompido: só aceita entradas bem formadas. */
+function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === 'string' &&
+    typeof v.nickname === 'string' &&
+    GAME_LEVELS.includes(v.level as GameLevel) &&
+    Number.isFinite(v.score) &&
+    Number.isFinite(v.correct) &&
+    Number.isFinite(v.totalTimeMs) &&
+    typeof v.createdAt === 'string'
+  );
+}
+
 export class LocalLeaderboard implements LeaderboardService {
   readonly kind = 'local';
 
   private read(): LeaderboardEntry[] {
     try {
       const parsed: unknown = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]');
-      return Array.isArray(parsed) ? (parsed as LeaderboardEntry[]) : [];
+      return Array.isArray(parsed) ? parsed.filter(isLeaderboardEntry) : [];
     } catch {
       return [];
     }
@@ -149,9 +165,11 @@ export class LocalLeaderboard implements LeaderboardService {
 
   async submit(submission: ScoreSubmission): Promise<SubmitResult> {
     checkSubmission(submission);
+    // Já validado acima; usa a forma normalizada (NFC, sem espaços extras), como o servidor.
+    const nick = validateNickname(submission.nickname);
     const entry: LeaderboardEntry = {
       ...submission,
-      nickname: submission.nickname.trim().replace(/\s+/g, ' '),
+      nickname: nick.ok ? nick.value : submission.nickname,
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
     };

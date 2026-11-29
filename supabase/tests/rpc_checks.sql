@@ -60,6 +60,43 @@ begin
     raise exception 'FALHOU: ordenação do ranking';
   end if;
 
+  -- 8. Pontuação incompatível com o tempo: 450 no avançado exige responder quase na hora;
+  --    com 150 s de jogo o máximo possível é 380.
+  begin
+    perform public.submit_score('Tempo Teste', 'avancado', 450, 10, 150000);
+    raise exception 'FALHOU: aceitou pontuação incompatível com o tempo';
+  exception when sqlstate 'P0422' then null;
+  end;
+  perform public.submit_score('Tempo Teste', 'avancado', 380, 10, 150000);
+
+  -- 9. Tempo total abaixo de 5 s é rejeitado.
+  begin
+    perform public.submit_score('Tempo Teste', 'avancado', 40, 1, 4999);
+    raise exception 'FALHOU: aceitou tempo total abaixo de 5 s';
+  exception when sqlstate 'P0422' then null;
+  end;
+
+  -- 10. Palavrões da lista do cliente também são bloqueados no servidor.
+  if not public.nickname_is_blocked('Puta Dev') or not public.nickname_is_blocked('p_0_r_r_a')
+     or not public.nickname_is_blocked('Hitler') or public.nickname_is_blocked('Computador') then
+    raise exception 'FALHOU: filtro de apelidos diferente do cliente';
+  end if;
+
+  -- 11. Apelido com acento decomposto (e + U+0301) é aceito e gravado em NFC.
+  select * into r from public.submit_score('Jos' || 'e' || U&'\0301', 'avancado', 40, 1, 10000);
+  if (select nickname from public.scores where id = r.score_id) <> U&'Jos\00E9' then
+    raise exception 'FALHOU: apelido não foi normalizado para NFC';
+  end if;
+
+  -- 12. Limite global: no máximo 30 envios por minuto, mesmo trocando de apelido.
+  begin
+    for i in 1..31 loop
+      perform public.submit_score('Global ' || i, 'iniciante', 10, 1, 10000);
+    end loop;
+    raise exception 'FALHOU: limite global de envios não aplicado';
+  exception when sqlstate 'P0429' then null;
+  end;
+
   raise notice 'todas as verificações passaram';
 end;
 $$;

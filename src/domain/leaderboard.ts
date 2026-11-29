@@ -1,6 +1,12 @@
 import { validateNickname } from './nickname';
-import { BASE_POINTS, maxScore } from './scoring';
-import { GAME_LEVELS, QUESTIONS_PER_GAME, type GameLevel } from './types';
+import { BASE_POINTS, compositionFor, maxScore } from './scoring';
+import {
+  GAME_LEVELS,
+  QUESTION_TIME_MS,
+  QUESTIONS_PER_GAME,
+  type GameLevel,
+  type Level,
+} from './types';
 
 export interface ScoreSubmission {
   nickname: string;
@@ -21,12 +27,46 @@ export interface SubmitResult {
   rank: number;
 }
 
-export const TOTAL_TIME_RANGE_MS = [1_000, 300_000] as const;
+/**
+ * Tempo total aceito: no mínimo 500 ms por pergunta (ninguém lê e responde 10 afirmações em
+ * menos de 5 s) e no máximo 10 × 30 s.
+ */
+export const TOTAL_TIME_RANGE_MS = [5_000, QUESTIONS_PER_GAME * QUESTION_TIME_MS] as const;
 
 /** Menor e maior base possíveis por nível (no misto: 10 e 30). Espelha a RPC submit_score. */
 function baseRange(level: GameLevel): [number, number] {
   if (level === 'misto') return [BASE_POINTS.iniciante, BASE_POINTS.avancado];
   return [BASE_POINTS[level], BASE_POINTS[level]];
+}
+
+/**
+ * Maior pontuação possível para `correct` acertos num tempo total `totalTimeMs`.
+ *
+ * Cada acerto vale `base + round(base × 0,5 × t / 30s)`, com `t` = tempo restante, e
+ * `round(x) ≤ x + 0,5`. O tempo restante somado dos acertos é no máximo
+ * `acertos × 30s − max(0, tempoTotal − erros × 30s)`, pois cada erro/tempo esgotado consome
+ * no máximo 30 s. Logo a pontuação não passa de
+ * `somaDasMaioresBases(acertos) + baseMax × 0,5 × tempoRestante / 30s + 0,5 × acertos`,
+ * onde no misto (4×10, 3×20, 3×30) os acertos valem no máximo as bases mais altas.
+ * Mesma fórmula da RPC submit_score.
+ */
+export function maxScoreForTime(level: GameLevel, correct: number, totalTimeMs: number): number {
+  const [, maxBase] = baseRange(level);
+  const wrong = QUESTIONS_PER_GAME - correct;
+  const timeLeftSum =
+    correct * QUESTION_TIME_MS - Math.max(0, totalTimeMs - wrong * QUESTION_TIME_MS);
+  return (
+    topBaseSum(level, correct) + (maxBase * 0.5 * timeLeftSum) / QUESTION_TIME_MS + 0.5 * correct
+  );
+}
+
+/** Soma das `count` maiores bases da composição do nível (no misto: 30,30,30,20,20,20,10…). */
+function topBaseSum(level: GameLevel, count: number): number {
+  return Object.entries(compositionFor(level))
+    .flatMap(([l, n]) => Array<number>(n).fill(BASE_POINTS[l as Level]))
+    .sort((a, b) => b - a)
+    .slice(0, count)
+    .reduce((sum, base) => sum + base, 0);
 }
 
 /**
@@ -52,6 +92,9 @@ export function validateSubmission(s: ScoreSubmission): string | null {
   }
   if (s.totalTimeMs < TOTAL_TIME_RANGE_MS[0] || s.totalTimeMs > TOTAL_TIME_RANGE_MS[1]) {
     return 'Tempo total inválido.';
+  }
+  if (s.score > maxScoreForTime(s.level, s.correct, s.totalTimeMs) + 1e-9) {
+    return 'Pontuação incompatível com o tempo de jogo.';
   }
   return null;
 }

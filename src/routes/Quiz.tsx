@@ -10,7 +10,6 @@ import { currentQuestion } from '../domain/quizReducer';
 import { QUESTION_TIME_MS, type AnswerRecord, type Question } from '../domain/types';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useTimer } from '../hooks/useTimer';
-import { addHistory } from '../services/storage';
 import { useQuiz } from '../state/QuizContext';
 
 export default function Quiz() {
@@ -23,18 +22,7 @@ export default function Quiz() {
   const lastAnswer = state.status === 'feedback' ? state.answers[state.index] : undefined;
   const isLast = state.index + 1 >= state.questions.length;
 
-  const next = () => {
-    if (isLast && state.level) {
-      addHistory({
-        date: new Date().toISOString(),
-        level: state.level,
-        score: state.score,
-        correct: state.answers.filter((a) => a.correct).length,
-        questionIds: state.questions.map((q) => q.id),
-      });
-    }
-    dispatch({ type: 'NEXT' });
-  };
+  const next = () => dispatch({ type: 'NEXT' });
 
   return (
     <QuestionView
@@ -86,7 +74,12 @@ function QuestionView({
   }, []);
 
   const respond = (value: boolean) => {
-    if (playing) onAnswer(value, getTimeLeft());
+    if (!playing) return;
+    // O intervalo do timer pode atrasar (aba oculta, navegador ocupado): se o prazo já passou,
+    // a resposta conta como tempo esgotado, não como acerto/erro.
+    const left = getTimeLeft();
+    if (left <= 0) onTimeout();
+    else onAnswer(value, left);
   };
 
   useKeyboardShortcuts({

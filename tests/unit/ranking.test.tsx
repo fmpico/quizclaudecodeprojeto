@@ -58,7 +58,7 @@ describe('ranking', () => {
       level: 'avancado',
       score: 450,
       correct: 10,
-      totalTimeMs: 1_000,
+      totalTimeMs: 5_000,
     });
     renderApp(service);
     await playGame(user);

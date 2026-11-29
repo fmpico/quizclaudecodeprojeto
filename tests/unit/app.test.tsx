@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +86,18 @@ describe('fluxo do quiz', () => {
     // Responder depois do tempo esgotado não muda nada.
     await user.keyboard('v');
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Tempo esgotado');
+  });
+
+  it('resposta dada depois do prazo conta como tempo esgotado, mesmo antes do tick do timer', async () => {
+    const user = setup();
+    renderApp();
+    await startGame(user);
+    const answer = currentAnswer();
+    // Simula o intervalo atrasado (aba oculta): o relógio passa do prazo sem nenhum tick rodar.
+    vi.setSystemTime(Date.now() + 31_000);
+    fireEvent.keyDown(window, { key: answer ? 'v' : 'f' });
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Tempo esgotado');
+    expect(screen.getByText('0 pts')).toBeInTheDocument();
   });
 
   it('a revisão filtra só os erros', async () => {
