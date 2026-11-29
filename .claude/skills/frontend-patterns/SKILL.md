@@ -26,14 +26,14 @@ inicial (hoje ~100 KB) — toda dependência nova precisa se justificar.
 
 ## 1. Onde cada coisa mora
 
-| Camada | Pasta | Regra |
-|---|---|---|
-| Regras puras (pontuação, sorteio, validação, máquina de estados) | `src/domain/` | Sem React, sem `localStorage`, sem `Date.now()`/`Math.random()` implícitos — receba por parâmetro (ex.: `rng` em `drawQuestions`). Teste primeiro (TDD). |
-| Efeitos externos (localStorage, Supabase) | `src/services/` | Atrás de uma interface (`LeaderboardService`) e tolerantes a falha. |
-| Estado compartilhado | `src/state/` | Context + `useReducer`; nada de estado global fora disso. |
-| Hooks reutilizáveis | `src/hooks/` | Um comportamento por hook (`useTimer`, `useKeyboardShortcuts`, `useTheme`). |
-| Telas | `src/routes/` | Leem o contexto, chamam o domínio, compõem componentes. |
-| Componentes visuais | `src/components/` | Recebem dados e callbacks por props; não acessam serviços direto (exceção: `SubmitScore`, via `useLeaderboard`). |
+| Camada                                                           | Pasta             | Regra                                                                                                                                                    |
+| ---------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Regras puras (pontuação, sorteio, validação, máquina de estados) | `src/domain/`     | Sem React, sem `localStorage`, sem `Date.now()`/`Math.random()` implícitos — receba por parâmetro (ex.: `rng` em `drawQuestions`). Teste primeiro (TDD). |
+| Efeitos externos (localStorage, Supabase)                        | `src/services/`   | Atrás de uma interface (`LeaderboardService`) e tolerantes a falha.                                                                                      |
+| Estado compartilhado                                             | `src/state/`      | Context + `useReducer`; nada de estado global fora disso.                                                                                                |
+| Hooks reutilizáveis                                              | `src/hooks/`      | Um comportamento por hook (`useTimer`, `useKeyboardShortcuts`, `useTheme`).                                                                              |
+| Telas                                                            | `src/routes/`     | Leem o contexto, chamam o domínio, compõem componentes.                                                                                                  |
+| Componentes visuais                                              | `src/components/` | Recebem dados e callbacks por props; não acessam serviços direto (exceção: `SubmitScore`, via `useLeaderboard`).                                         |
 
 Se uma regra de negócio aparecer dentro de um componente, mova-a para `src/domain/` e teste lá.
 

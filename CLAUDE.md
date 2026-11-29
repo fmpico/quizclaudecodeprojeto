@@ -19,10 +19,11 @@ No Redux — quiz state lives in a `useReducer` state machine.
 - `npm run dev` — dev server
 - `npm run build` — `tsc -b` type check + `vite build`
 - `npm run test` — Vitest unit/component tests (`tests/unit/**`); single file: `npx vitest run tests/unit/scoring.test.ts`; by name: `npx vitest run -t "<name>"`
-- `npm run test:e2e` — Playwright (`tests/e2e/`); builds and serves on port 4173 itself. First run needs `npx playwright install chromium`.
-- `npm run lint` / `npm run format`
+- `npm run test:e2e` — Playwright (`tests/e2e/`, Desktop Chrome + Pixel 7). It builds its own copy into `dist-e2e` and serves it on port **4174**, with `VITE_SUPABASE_URL` pointing to a **fake** Supabase (`tests/e2e/constants.ts`) that `mockSupabase()` in `tests/e2e/helpers.ts` intercepts with `page.route` (all other `*.supabase.co` traffic is aborted), so a real `.env` is never used. Tests control time with `page.clock` (`startGame` installs it; `playAll` advances 2 s per answer so the game passes the 5 s minimum). First run needs `npx playwright install chromium`.
+- `npm run lint` / `npm run format` (Prettier; `.gitattributes` forces LF so `prettier --check .` stays clean on Windows)
+- Lighthouse (not a dependency): `npm run build`, `npx vite preview --port 4175`, then `npx lighthouse http://localhost:4175/` (add `--preset=desktop` for desktop); set `CHROME_PATH` to Playwright's Chromium if Chrome isn't installed.
 
-Acceptance criteria require `npm run test` and `npm run build` to pass.
+Acceptance criteria require `npm run test` and `npm run build` to pass, and Lighthouse ≥ 90 for Performance and Accessibility (last run: 100/100 on mobile and desktop).
 
 The initial theme class is set by an inline script in `index.html` (reads `ccquiz:theme`) to avoid a flash; keep it in sync with `useTheme`. `vercel.json` sets security headers and its CSP allows that script **by sha256 hash** — any edit to the script (even whitespace) needs the hash in `vercel.json` updated; `tests/unit/sqlSync.test.ts` fails if they drift.
 

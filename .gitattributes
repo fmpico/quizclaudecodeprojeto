@@ -1,0 +1,4 @@
+# Sempre LF no repositório e na cópia de trabalho (Prettier usa LF), mesmo com core.autocrlf=true.
+* text=auto eol=lf
+*.png binary
+*.ico binary
